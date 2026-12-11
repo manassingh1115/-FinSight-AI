@@ -1,3 +1,4 @@
+from backend.security.ownership import get_owned_db, owner_id
 
 from typing import Optional
 
@@ -103,7 +104,7 @@ def execute_service(function, *args):
 @router.post("", status_code=201)
 def create_watchlist(
     payload: WatchlistCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.create_watchlist,
@@ -115,7 +116,7 @@ def create_watchlist(
 
 @router.get("")
 def get_all_watchlists(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.get_all_watchlists,
@@ -126,7 +127,7 @@ def get_all_watchlists(
 @router.get("/{watchlist_id}")
 def get_watchlist(
     watchlist_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.get_watchlist,
@@ -139,7 +140,7 @@ def get_watchlist(
 def update_watchlist(
     watchlist_id: int,
     payload: WatchlistUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.update_watchlist,
@@ -152,7 +153,7 @@ def update_watchlist(
 @router.delete("/{watchlist_id}")
 def delete_watchlist(
     watchlist_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.delete_watchlist,
@@ -168,7 +169,7 @@ def delete_watchlist(
 def add_stock(
     watchlist_id: int,
     payload: StockAdd,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.add_stock,
@@ -184,7 +185,7 @@ def add_stock(
 def remove_stock(
     watchlist_id: int,
     symbol: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.remove_stock,
@@ -199,7 +200,7 @@ def remove_stock(
 )
 def watchlist_performance(
     watchlist_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
     return execute_service(
         watchlist_service.get_performance,

@@ -1,4 +1,3 @@
-
 from sqlalchemy import (
     Column,
     Integer,
@@ -18,6 +17,7 @@ from backend.database.connection import Base
 class Watchlist(Base):
 
     __tablename__ = "watchlists"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_watchlists_owner_name"),)
 
     id = Column(
         Integer,
@@ -25,9 +25,10 @@ class Watchlist(Base):
         index=True
     )
 
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+
     name = Column(
         String(100),
-        unique=True,
         nullable=False
     )
 

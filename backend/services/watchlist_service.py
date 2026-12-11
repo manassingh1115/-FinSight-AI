@@ -1,3 +1,4 @@
+from backend.security.ownership import owner_id
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -36,10 +37,7 @@ class WatchlistService:
         db: Session,
         watchlist_id: int
     ):
-        watchlist = db.get(
-            Watchlist,
-            watchlist_id
-        )
+        watchlist = db.query(Watchlist).filter(Watchlist.id == watchlist_id, Watchlist.owner_id == owner_id(db)).first()
 
         if watchlist is None:
             raise WatchlistNotFound(
@@ -82,6 +80,7 @@ class WatchlistService:
             )
 
         watchlist = Watchlist(
+            owner_id=owner_id(db),
             name=name,
             description=description
         )
@@ -109,7 +108,7 @@ class WatchlistService:
         db: Session
     ):
         watchlists = db.scalars(
-            select(Watchlist).order_by(
+            select(Watchlist).where(Watchlist.owner_id == owner_id(db)).order_by(
                 Watchlist.created_at.desc()
             )
         ).all()

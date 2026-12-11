@@ -1,3 +1,4 @@
+from backend.security.ownership import get_owned_db, owner_id
 
 from datetime import date
 from decimal import Decimal
@@ -197,7 +198,7 @@ def create_portfolio(
 
     payload: PortfolioCreate,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -219,7 +220,7 @@ def create_portfolio(
 @router.get("")
 def get_all_portfolios(
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -237,7 +238,7 @@ def get_portfolio(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -259,7 +260,7 @@ def update_portfolio(
 
     payload: PortfolioUpdate,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -285,7 +286,7 @@ def delete_portfolio(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -309,7 +310,7 @@ def get_holdings(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -346,7 +347,7 @@ def add_holding(
 
     payload: HoldingCreate,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -380,7 +381,7 @@ def update_holding(
 
     payload: HoldingUpdate,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -412,7 +413,7 @@ def remove_holding(
 
     holding_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -438,7 +439,7 @@ def get_portfolio_analytics(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -458,7 +459,7 @@ def get_portfolio_allocation(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 
@@ -500,7 +501,7 @@ def get_portfolio_performance(
 
     portfolio_id: int,
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 
 ):
 

@@ -70,3 +70,9 @@ htmlcov/
 .coverage
 logs/
 .pytest_cache/
+
+.env.docker
+
+backend_final_review.txt
+frontend_final_review.txt
+tests_final_review.txt

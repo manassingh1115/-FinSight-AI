@@ -1,4 +1,3 @@
-
 from sqlalchemy import (
     Column,
     Integer,
@@ -24,8 +23,8 @@ class Portfolio(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "name",
-            name="uq_portfolio_name"
+            "owner_id", "name",
+            name="uq_portfolios_owner_name"
         ),
     )
 
@@ -34,6 +33,8 @@ class Portfolio(Base):
         primary_key=True,
         index=True
     )
+
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
 
     name = Column(
         String(100),

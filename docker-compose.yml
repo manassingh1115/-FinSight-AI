@@ -1,0 +1,137 @@
+
+name: finsight-ai
+
+services:
+
+  postgres:
+
+    image: postgres:16-alpine
+
+    container_name: finsight-postgres
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - finsight-network
+
+
+  redis:
+
+    image: redis:7-alpine
+
+    container_name: finsight-redis
+
+    restart: unless-stopped
+
+    command: redis-server --appendonly yes
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    networks:
+      - finsight-network
+
+
+  backend:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: finsight-backend:1.0
+
+    container_name: finsight-backend
+
+    restart: unless-stopped
+
+    env_file:
+      - .env.docker
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    volumes:
+      - ./ml_models:/app/ml_models:ro
+      - ./data:/app/data:ro
+      - backend_logs:/app/logs
+
+    expose:
+      - "8000"
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - http://127.0.0.1:8000/api/auth/health
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 5
+
+    networks:
+      - finsight-network
+
+
+  frontend:
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    image: finsight-frontend:1.0
+
+    container_name: finsight-frontend
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8080:80"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    networks:
+      - finsight-network
+
+
+volumes:
+
+  postgres_data:
+
+  redis_data:
+
+  backend_logs:
+
+
+networks:
+
+  finsight-network:
+
+    driver: bridge

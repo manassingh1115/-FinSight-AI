@@ -1,3 +1,4 @@
+from backend.security.ownership import owner_id
 
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -113,10 +114,7 @@ class PortfolioService:
         portfolio_id: int
     ):
 
-        portfolio = db.get(
-            Portfolio,
-            portfolio_id
-        )
+        portfolio = db.query(Portfolio).filter(Portfolio.id == portfolio_id, Portfolio.owner_id == owner_id(db)).first()
 
         if portfolio is None:
 
@@ -135,6 +133,8 @@ class PortfolioService:
 
         holding = (
             db.query(PortfolioHolding)
+            .join(Portfolio, Portfolio.id == PortfolioHolding.portfolio_id)
+            .filter(Portfolio.owner_id == owner_id(db))
             .filter(
                 PortfolioHolding.id == holding_id,
                 PortfolioHolding.portfolio_id
@@ -292,7 +292,7 @@ class PortfolioService:
 
         existing = (
             db.query(Portfolio)
-            .filter(Portfolio.name == name)
+            .filter(Portfolio.owner_id == owner_id(db), Portfolio.name == name)
             .first()
         )
 
@@ -303,6 +303,7 @@ class PortfolioService:
             )
 
         portfolio = Portfolio(
+            owner_id=owner_id(db),
             name=name,
             description=description,
             currency=currency
@@ -322,6 +323,7 @@ class PortfolioService:
 
         portfolios = (
             db.query(Portfolio)
+            .filter(Portfolio.owner_id == owner_id(db))
             .order_by(Portfolio.id.desc())
             .all()
         )
@@ -387,6 +389,7 @@ class PortfolioService:
             existing = (
                 db.query(Portfolio)
                 .filter(
+                    Portfolio.owner_id == owner_id(db),
                     Portfolio.name == name,
                     Portfolio.id != portfolio_id
                 )

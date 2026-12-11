@@ -1,3 +1,4 @@
+from backend.security.ownership import get_owned_db, owner_id
 
 from typing import Literal
 
@@ -32,11 +33,12 @@ def get_portfolio_history(
         "1y",
         "2y"
     ] = "1y",
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_owned_db)
 ):
 
     portfolio = db.query(Portfolio).filter(
-        Portfolio.id == portfolio_id
+        Portfolio.id == portfolio_id,
+        Portfolio.owner_id == owner_id(db)
     ).first()
 
     if portfolio is None:

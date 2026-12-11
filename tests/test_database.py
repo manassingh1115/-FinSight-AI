@@ -1,21 +1,16 @@
 
-import pytest
-
 from datetime import date
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
-
 from sqlalchemy import create_engine, select, func, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from backend.main import app
-
-from backend.database.connection import (
-    Base,
-    DATABASE_URL,
-    get_db
-)
+from backend.database.connection import Base, DATABASE_URL, get_db
+from backend.database.user_models import User
+from backend.security.tokens import token_service
 
 from backend.models import (
     Stock,
@@ -28,7 +23,8 @@ from backend.services.storage import storage_service
 from backend.services.market_data import market_service
 
 
-# Separate PostgreSQL database for automated testing.
+# TEST DATABASE CONFIGURATION
+
 TEST_DATABASE_URL = DATABASE_URL.set(
     database="finsight_ai_test"
 )
@@ -48,7 +44,7 @@ TestingSessionLocal = sessionmaker(
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
 
-    # Safety check: never modify the production database.
+    # Never modify the main application database.
     with test_engine.connect() as connection:
         database_name = connection.execute(
             text("SELECT current_database()")
@@ -57,6 +53,56 @@ def setup_test_database():
         assert database_name == "finsight_ai_test"
 
     Base.metadata.create_all(bind=test_engine)
+
+    # Update existing test tables for resource ownership.
+    with test_engine.begin() as conn:
+
+        assert conn.execute(
+            text("SELECT current_database()")
+        ).scalar() == "finsight_ai_test"
+
+        for table in ("portfolios", "watchlists"):
+
+            conn.execute(text(
+                f"ALTER TABLE {table} "
+                "ADD COLUMN IF NOT EXISTS "
+                "owner_id INTEGER REFERENCES users(id)"
+            ))
+
+            for constraint in inspect(conn).get_unique_constraints(table):
+
+                if constraint["column_names"] == ["name"]:
+
+                    name = conn.dialect.identifier_preparer.quote(
+                        constraint["name"]
+                    )
+
+                    conn.execute(text(
+                        f"ALTER TABLE {table} "
+                        f"DROP CONSTRAINT {name}"
+                    ))
+
+            for index in inspect(conn).get_indexes(table):
+
+                if (
+                    index.get("unique")
+                    and index.get("column_names") == ["name"]
+                    and not index.get("duplicates_constraint")
+                ):
+
+                    name = conn.dialect.identifier_preparer.quote(
+                        index["name"]
+                    )
+
+                    conn.execute(text(
+                        f"DROP INDEX {name}"
+                    ))
+
+            conn.execute(text(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS "
+                f"uq_{table}_owner_name "
+                f"ON {table}(owner_id, name)"
+            ))
 
     yield
 
@@ -89,16 +135,36 @@ def db():
 @pytest.fixture
 def client(db):
 
+    user = User(
+        full_name="Test User",
+        email=f"{uuid4().hex}@example.com",
+        password_hash="unused-test-hash",
+        is_active=True
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    token = token_service.create_access_token(user.id)
+
     def override_get_db():
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
 
     try:
+
         with TestClient(app) as test_client:
+
+            test_client.headers["Authorization"] = (
+                "Bearer " + token
+            )
+
             yield test_client
 
     finally:
+
         app.dependency_overrides.pop(get_db, None)
 
 
@@ -131,12 +197,14 @@ def sample_watchlist(client):
         }
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.text
 
     return response.json()
 
 
-# TEST 1: PostgreSQL connection
+# DATABASE TESTS
+
+
 def test_database_connection():
 
     with test_engine.connect() as connection:
@@ -148,7 +216,6 @@ def test_database_connection():
         assert result == 1
 
 
-# TEST 2: Required database tables
 def test_database_tables():
 
     tables = inspect(test_engine).get_table_names()
@@ -157,13 +224,15 @@ def test_database_tables():
         "stocks",
         "historical_prices",
         "watchlists",
-        "watchlist_items"
+        "watchlist_items",
+        "users",
+        "portfolios",
+        "portfolio_holdings"
     }
 
     assert expected_tables.issubset(set(tables))
 
 
-# TEST 3: Stock creation
 def test_stock_creation(db, sample_stock):
 
     stock = db.scalar(
@@ -176,7 +245,6 @@ def test_stock_creation(db, sample_stock):
     assert stock.company_name == "Test Company"
 
 
-# TEST 4: Duplicate stock prevention
 def test_duplicate_stock_prevention(db, sample_stock):
 
     first = storage_service.get_or_create_stock(
@@ -192,7 +260,6 @@ def test_duplicate_stock_prevention(db, sample_stock):
     assert first.id == second.id
 
 
-# TEST 5: Historical data synchronization
 def test_history_storage(db, sample_stock, monkeypatch):
 
     def mock_history(symbol, period):
@@ -230,7 +297,6 @@ def test_history_storage(db, sample_stock, monkeypatch):
     assert result["total_stored_records"] == 1
 
 
-# TEST 6: Historical duplicate prevention
 def test_history_duplicate_prevention(
     db,
     sample_stock,
@@ -260,16 +326,19 @@ def test_history_duplicate_prevention(
     )
 
     storage_service.sync_history(
-        db, sample_stock.symbol, "1mo"
+        db,
+        sample_stock.symbol,
+        "1mo"
     )
 
     storage_service.sync_history(
-        db, sample_stock.symbol, "1mo"
+        db,
+        sample_stock.symbol,
+        "1mo"
     )
 
     count = db.scalar(
-        select(func.count(HistoricalPrice.id))
-        .where(
+        select(func.count(HistoricalPrice.id)).where(
             HistoricalPrice.stock_id == sample_stock.id
         )
     )
@@ -277,7 +346,6 @@ def test_history_duplicate_prevention(
     assert count == 1
 
 
-# TEST 7: Retrieve stored history
 def test_stored_history(db, sample_stock):
 
     price = HistoricalPrice(
@@ -303,7 +371,6 @@ def test_stored_history(db, sample_stock):
     assert result["data"][0]["close"] == 105.0
 
 
-# TEST 8: Database statistics API
 def test_database_stats(client, sample_stock):
 
     response = client.get("/api/database/stats")
@@ -312,14 +379,15 @@ def test_database_stats(client, sample_stock):
     assert response.json()["total_stocks"] >= 1
 
 
-# TEST 9: Create watchlist
+# WATCHLIST TESTS
+
+
 def test_create_watchlist(sample_watchlist):
 
     assert sample_watchlist["id"] is not None
     assert sample_watchlist["total_stocks"] == 0
 
 
-# TEST 10: Retrieve watchlist
 def test_get_watchlist(client, sample_watchlist):
 
     watchlist_id = sample_watchlist["id"]
@@ -332,7 +400,6 @@ def test_get_watchlist(client, sample_watchlist):
     assert response.json()["id"] == watchlist_id
 
 
-# TEST 11: Duplicate watchlist prevention
 def test_duplicate_watchlist(client, sample_watchlist):
 
     response = client.post(
@@ -345,11 +412,9 @@ def test_duplicate_watchlist(client, sample_watchlist):
     assert response.status_code == 409
 
 
-# TEST 12: Update watchlist
 def test_update_watchlist(client, sample_watchlist):
 
     watchlist_id = sample_watchlist["id"]
-
     new_name = f"Updated {uuid4().hex}"
 
     response = client.patch(
@@ -364,7 +429,6 @@ def test_update_watchlist(client, sample_watchlist):
     assert response.json()["name"] == new_name
 
 
-# TEST 13: Add stock to watchlist
 def test_add_stock(
     client,
     sample_watchlist,
@@ -375,7 +439,9 @@ def test_add_stock(
 
     response = client.post(
         f"/api/watchlists/{watchlist_id}/stocks",
-        json={"symbol": sample_stock.symbol}
+        json={
+            "symbol": sample_stock.symbol
+        }
     )
 
     assert response.status_code == 201
@@ -384,10 +450,10 @@ def test_add_stock(
         f"/api/watchlists/{watchlist_id}"
     )
 
+    assert result.status_code == 200
     assert result.json()["total_stocks"] == 1
 
 
-# TEST 14: Duplicate watchlist stock prevention
 def test_duplicate_watchlist_stock(
     client,
     sample_watchlist,
@@ -398,7 +464,9 @@ def test_duplicate_watchlist_stock(
 
     url = f"/api/watchlists/{watchlist_id}/stocks"
 
-    payload = {"symbol": sample_stock.symbol}
+    payload = {
+        "symbol": sample_stock.symbol
+    }
 
     first = client.post(url, json=payload)
     second = client.post(url, json=payload)
@@ -407,7 +475,6 @@ def test_duplicate_watchlist_stock(
     assert second.status_code == 409
 
 
-# TEST 15: Remove stock
 def test_remove_stock(
     client,
     sample_watchlist,
@@ -434,10 +501,10 @@ def test_remove_stock(
         f"/api/watchlists/{watchlist_id}"
     )
 
+    assert result.status_code == 200
     assert result.json()["total_stocks"] == 0
 
 
-# TEST 16: Delete watchlist
 def test_delete_watchlist(client, sample_watchlist):
 
     watchlist_id = sample_watchlist["id"]
@@ -455,7 +522,6 @@ def test_delete_watchlist(client, sample_watchlist):
     assert response.status_code == 404
 
 
-# TEST 17: Invalid watchlist ID
 def test_invalid_watchlist(client):
 
     response = client.get(
@@ -465,7 +531,6 @@ def test_invalid_watchlist(client):
     assert response.status_code == 404
 
 
-# TEST 18: Watchlist performance
 def test_watchlist_performance(
     client,
     sample_watchlist,
@@ -477,7 +542,9 @@ def test_watchlist_performance(
 
     response = client.post(
         f"/api/watchlists/{watchlist_id}/stocks",
-        json={"symbol": sample_stock.symbol}
+        json={
+            "symbol": sample_stock.symbol
+        }
     )
 
     assert response.status_code == 201
@@ -509,3 +576,83 @@ def test_watchlist_performance(
     assert result["gainers"] == 1
     assert result["losers"] == 0
     assert result["average_change_percent"] == 5.0
+
+
+# AUTHENTICATION AND OWNERSHIP TESTS
+
+
+def test_watchlist_requires_authentication(client):
+
+    client.headers.pop("Authorization", None)
+
+    response = client.get("/api/watchlists")
+
+    assert response.status_code == 401
+
+
+def test_cross_account_watchlist(
+    client,
+    db,
+    sample_watchlist
+):
+
+    original_token = client.headers["Authorization"]
+
+    other_user = User(
+        full_name="Other Test User",
+        email=f"{uuid4().hex}@example.com",
+        password_hash="unused-test-hash",
+        is_active=True
+    )
+
+    db.add(other_user)
+    db.commit()
+    db.refresh(other_user)
+
+    client.headers["Authorization"] = (
+        "Bearer "
+        + token_service.create_access_token(other_user.id)
+    )
+
+    base = f"/api/watchlists/{sample_watchlist['id']}"
+
+    # Another user cannot read the watchlist.
+    assert client.get(base).status_code == 404
+
+    # Another user cannot view its performance.
+    assert client.get(
+        base + "/performance"
+    ).status_code == 404
+
+    # Another user cannot update it.
+    assert client.patch(
+        base,
+        json={"name": "Unauthorized"}
+    ).status_code == 404
+
+    # Another user cannot delete it.
+    assert client.delete(base).status_code == 404
+
+    # Another user cannot add stocks.
+    assert client.post(
+        base + "/stocks",
+        json={"symbol": "AAPL"}
+    ).status_code == 404
+
+    # Different owners can use the same watchlist name.
+    response = client.post(
+        "/api/watchlists",
+        json={
+            "name": sample_watchlist["name"]
+        }
+    )
+
+    assert response.status_code == 201
+
+    # The original owner retains access.
+    client.headers["Authorization"] = original_token
+
+    response = client.get(base)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == sample_watchlist["id"]

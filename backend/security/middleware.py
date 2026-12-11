@@ -9,6 +9,11 @@ from uuid import uuid4
 
 from starlette.responses import JSONResponse
 
+from backend.security.redis_limiter import (
+    create_rate_limiter,
+    RateLimitUnavailable
+)
+
 
 logger = logging.getLogger("finsight.security")
 
@@ -53,8 +58,11 @@ class RateLimiter:
             if len(timestamps) >= limit:
 
                 retry_after = max(
+
                     1,
+
                     int(window - (now - timestamps[0])) + 1
+
                 )
 
                 return False, retry_after
@@ -74,11 +82,16 @@ class SecurityMiddleware:
 
         self.app = app
 
-        self.limiter = RateLimiter()
+        self.limiter = create_rate_limiter(
+            RateLimiter
+        )
 
         self.production = (
-            os.getenv("APP_ENV", "development").lower()
-            == "production"
+
+            os.getenv(
+                "APP_ENV", "development"
+            ).lower() == "production"
+
         )
 
     def get_policy(self, path, method):
@@ -88,29 +101,32 @@ class SecurityMiddleware:
         if method == "POST":
 
             if path == "/api/auth/login":
-
                 return "login", 5, 60
 
             if path == "/api/auth/register":
-
                 return "register", 3, 60
 
             if path == "/api/auth/refresh":
-
                 return "refresh", 20, 60
 
-            # Phase 7.6: Account security rate limiting
-
             if path in (
+
                 "/api/account/change-password",
+
                 "/api/account/logout-all"
+
             ):
 
                 return "account_security", 5, 60
 
         return "general", 120, 60
 
-    def security_headers(self, headers, request_id, path):
+    def security_headers(
+        self,
+        headers,
+        request_id,
+        path
+    ):
 
         values = {
 
@@ -124,7 +140,7 @@ class SecurityMiddleware:
                 b"camera=(), microphone=(), geolocation=()"
             ),
 
-            b"x-request-id": request_id.encode(),
+            b"x-request-id": request_id.encode()
 
         }
 
@@ -133,9 +149,13 @@ class SecurityMiddleware:
             values[b"cache-control"] = b"no-store"
 
             values[b"content-security-policy"] = (
+
                 b"default-src 'none'; "
+
                 b"frame-ancestors 'none'; "
+
                 b"base-uri 'none'"
+
             )
 
         if self.production:
@@ -159,6 +179,29 @@ class SecurityMiddleware:
         return headers
 
     async def __call__(self, scope, receive, send):
+
+        if scope["type"] == "lifespan":
+
+            async def lifespan_send(message):
+
+                if message["type"] == "lifespan.shutdown.complete":
+
+                    close = getattr(
+                        self.limiter, "close", None
+                    )
+
+                    if close:
+                        await close()
+
+                await send(message)
+
+            await self.app(
+                scope,
+                receive,
+                lifespan_send
+            )
+
+            return
 
         if scope["type"] != "http":
 
@@ -219,38 +262,68 @@ class SecurityMiddleware:
             )
 
             await response(
-
                 scope,
-
                 receive,
-
                 secure_send
-
             )
 
         try:
 
-            # API rate limiting
+            health_paths = {
 
-            if path.startswith("/api/") and method != "OPTIONS":
+                "/health",
+
+                "/api/auth/health",
+
+                "/api/analysis/health"
+
+            }
+
+            if (
+
+                path.startswith("/api/")
+
+                and method != "OPTIONS"
+
+                and not (
+                    method == "GET"
+                    and path in health_paths
+                )
+
+            ):
 
                 policy, limit, window = self.get_policy(
-
                     path,
-
                     method
-
                 )
 
-                allowed, retry_after = await self.limiter.allow(
+                try:
 
-                    (client_ip, policy),
+                    allowed, retry_after = (
+                        await self.limiter.allow(
 
-                    limit,
+                            (client_ip, policy),
 
-                    window
+                            limit,
 
-                )
+                            window
+
+                        )
+                    )
+
+                except RateLimitUnavailable:
+
+                    await reject(
+
+                        503,
+
+                        "Service temporarily unavailable.",
+
+                        {"Retry-After": "5"}
+
+                    )
+
+                    return
 
                 if not allowed:
 
@@ -270,21 +343,19 @@ class SecurityMiddleware:
 
                         "Too many requests. Please try again later.",
 
-                        {
-
-                            "Retry-After": str(retry_after)
-
-                        }
+                        {"Retry-After": str(retry_after)}
 
                     )
 
                     return
 
-            # Content-Length validation
+            headers = dict(
+                scope.get("headers", [])
+            )
 
-            headers = dict(scope.get("headers", []))
-
-            content_length = headers.get(b"content-length")
+            content_length = headers.get(
+                b"content-length"
+            )
 
             if content_length is not None:
 
@@ -293,17 +364,13 @@ class SecurityMiddleware:
                     length = int(content_length)
 
                     if length < 0:
-
                         raise ValueError()
 
                 except ValueError:
 
                     await reject(
-
                         400,
-
                         "Invalid Content-Length."
-
                     )
 
                     return
@@ -311,18 +378,15 @@ class SecurityMiddleware:
                 if length > self.MAX_BODY_SIZE:
 
                     await reject(
-
                         413,
-
                         "Request payload too large."
-
                     )
 
                     return
 
-            # Validate actual request body size
-
-            if method in ("POST", "PUT", "PATCH", "DELETE"):
+            if method in (
+                "POST", "PUT", "PATCH", "DELETE"
+            ):
 
                 body = bytearray()
 
@@ -331,11 +395,9 @@ class SecurityMiddleware:
                     message = await receive()
 
                     if message["type"] == "http.disconnect":
-
                         return
 
                     if message["type"] != "http.request":
-
                         continue
 
                     chunk = message.get("body", b"")
@@ -343,11 +405,8 @@ class SecurityMiddleware:
                     if len(body) + len(chunk) > self.MAX_BODY_SIZE:
 
                         await reject(
-
                             413,
-
                             "Request payload too large."
-
                         )
 
                         return
@@ -355,7 +414,6 @@ class SecurityMiddleware:
                     body.extend(chunk)
 
                     if not message.get("more_body", False):
-
                         break
 
                 delivered = False
@@ -405,7 +463,9 @@ class SecurityMiddleware:
         finally:
 
             elapsed_ms = (
+
                 time.monotonic() - started
+
             ) * 1000
 
             logger.info(
