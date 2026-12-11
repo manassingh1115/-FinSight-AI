@@ -102,3 +102,15 @@ app.include_router(risk_history_router)
 
 from backend.api.backtest_history import router as backtest_history_router
 app.include_router(backtest_history_router)
+
+from backend.api.auth import router as auth_router
+app.include_router(auth_router)
+
+from backend.security.middleware import SecurityMiddleware
+from backend.security.logging_config import configure_security_logging
+
+configure_security_logging()
+app.add_middleware(SecurityMiddleware)
+
+from backend.api.account import router as account_router
+app.include_router(account_router)

@@ -58,3 +58,15 @@ inference_report.txt
 test_trades.csv
 
 test_trades.csv
+
+.env
+
+logs/
+backend_backup_phase74/
+phase7_backend.txt
+
+bandit_report.json
+htmlcov/
+.coverage
+logs/
+.pytest_cache/
