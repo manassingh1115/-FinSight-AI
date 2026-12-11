@@ -1,11 +1,18 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.api.analysis import router as analysis_router
+from backend.api.portfolio import router as portfolio_router
 from backend.api.market import router as market_router
 from backend.api.database import router as database_router
 from backend.api.watchlist import router as watchlist_router
+from backend.api.analysis import router as analysis_router
+from backend.api.predictions import router as prediction_router
+from backend.api.market_explorer import router as explorer_router
 
+
+# ==========================================
+# APPLICATION CONFIGURATION
+# ==========================================
 
 app = FastAPI(
     title="FinSight AI",
@@ -16,6 +23,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
+
+# ==========================================
+# CORS CONFIGURATION
+# ==========================================
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,6 +41,10 @@ app.add_middleware(
 )
 
 
+# ==========================================
+# API ROUTERS
+# ==========================================
+
 # Financial Market Data APIs
 app.include_router(market_router)
 
@@ -41,13 +56,26 @@ app.include_router(database_router)
 # Watchlist Management APIs
 app.include_router(watchlist_router)
 
-
+app.include_router(portfolio_router)
 # Financial Analysis APIs
 app.include_router(analysis_router)
 
 
+# AI Prediction APIs
+app.include_router(prediction_router)
+
+
+# Market Explorer APIs
+app.include_router(explorer_router)
+
+
+# ==========================================
+# SYSTEM ENDPOINTS
+# ==========================================
+
 @app.get("/", tags=["System"])
 def home():
+
     return {
         "project": "FinSight AI",
         "description": (
@@ -60,6 +88,7 @@ def home():
 
 @app.get("/health", tags=["System"])
 def health_check():
+
     return {
         "status": "healthy",
         "service": "FinSight AI Backend"
