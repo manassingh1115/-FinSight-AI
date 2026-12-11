@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from backend.api.analysis import router as analysis_router
 from backend.api.market import router as market_router
 from backend.api.database import router as database_router
 from backend.api.watchlist import router as watchlist_router
@@ -40,6 +40,10 @@ app.include_router(database_router)
 
 # Watchlist Management APIs
 app.include_router(watchlist_router)
+
+
+# Financial Analysis APIs
+app.include_router(analysis_router)
 
 
 @app.get("/", tags=["System"])
