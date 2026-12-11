@@ -7,45 +7,47 @@ import Header from '../components/Header'
 
 export default function DashboardLayout() {
 
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] =
+    useState(false)
 
   return (
-    <div className="min-h-screen bg-[#080d17]">
 
-      <div className="fixed inset-y-0 left-0 z-40 hidden lg:block">
-        <Sidebar />
-      </div>
+    <div className="min-h-screen bg-slate-950 text-white">
 
-      {menuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+      {sidebarOpen && (
 
-          <button
-            className="absolute inset-0 bg-black/70"
-            onClick={() => setMenuOpen(false)}
-            aria-label="Close navigation"
-          />
-
-          <div className="relative h-full w-64">
-            <Sidebar
-              onClose={() => setMenuOpen(false)}
-            />
-          </div>
-
-        </div>
-      )}
-
-      <div className="min-h-screen lg:ml-64">
-
-        <Header
-          onMenuClick={() => setMenuOpen(true)}
+        <button
+          aria-label="Close navigation overlay"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
         />
 
-        <main className="p-4 md:p-7">
-          <Outlet />
+      )}
+
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <div className="min-w-0 lg:ml-64">
+
+        <Header
+          onMenuClick={() => setSidebarOpen(true)}
+        />
+
+        <main className="min-h-[calc(100vh-80px)] min-w-0 overflow-x-hidden p-4 sm:p-6">
+
+          <div className="mx-auto max-w-[1800px]">
+
+            <Outlet />
+
+          </div>
+
         </main>
 
       </div>
 
     </div>
+
   )
 }

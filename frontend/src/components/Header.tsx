@@ -1,138 +1,143 @@
 
-import { useEffect, useState } from 'react'
-import { Search, Menu, Globe } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router-dom'
+
+import {
+  Menu,
+  Wifi,
+  WifiOff,
+  Clock,
+  UserCircle
+} from 'lucide-react'
+
+import api from '../api/client'
 
 interface HeaderProps {
-  onMenuClick: () => void
+  onMenuClick?: () => void
 }
 
-export default function Header({ onMenuClick }: HeaderProps) {
+const pageNames: Record<string, string> = {
+  '/': 'Dashboard Overview',
+  '/markets': 'Market Explorer',
+  '/technical': 'Technical Analysis',
+  '/predictions': 'AI Predictions',
+  '/explainability': 'SHAP Explainability',
+  '/watchlist': 'Watchlists',
+  '/portfolio': 'Portfolio Analytics',
+  '/risk': 'Risk Analytics',
+  '/backtesting': 'Strategy Backtesting',
+  '/settings': 'Settings'
+}
 
-  const [symbol, setSymbol] = useState('')
-  const [online, setOnline] = useState<boolean | null>(null)
+export default function Header({
+  onMenuClick
+}: HeaderProps) {
 
-  const navigate = useNavigate()
+  const location = useLocation()
 
-  useEffect(() => {
+  const health = useQuery({
 
-    let active = true
+    queryKey: ['backend-health'],
 
-    const checkBackend = async () => {
-      try {
-        const response = await fetch(
-          '/api/predictions/status'
-        )
+    queryFn: async () => {
+      const response = await api.get('/analysis/health')
+      return response.data
+    },
 
-        if (!response.ok) {
-          throw new Error('API unavailable')
-        }
+    retry: false,
 
-        const data = await response.json()
+    refetchInterval: 30000,
 
-        if (active) {
-          setOnline(data.status === 'online')
-        }
+    staleTime: 15000
 
-      } catch {
-        if (active) setOnline(false)
-      }
+  })
+
+  const connected = health.isSuccess && !health.isError
+
+  const today = new Date().toLocaleDateString(
+    'en-IN',
+    {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
     }
-
-    void checkBackend()
-
-    const timer = window.setInterval(
-      checkBackend,
-      30000
-    )
-
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-
-  }, [])
-
-  const handleSearch = (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-
-    event.preventDefault()
-
-    const value = symbol.trim().toUpperCase()
-
-    if (value) {
-      navigate(
-        `/markets?symbol=${encodeURIComponent(value)}`
-      )
-    }
-  }
+  )
 
   return (
-    <header className="flex min-h-18 flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-[#0c1320] px-4 py-4 md:px-7">
 
-      <div className="flex flex-1 items-center gap-4">
+    <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/95 px-4 backdrop-blur lg:px-6">
+
+      <div className="flex min-w-0 items-center gap-3">
 
         <button
+          aria-label="Open navigation"
           onClick={onMenuClick}
-          className="text-slate-400 lg:hidden"
-          aria-label="Open menu"
+          className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 lg:hidden"
         >
+
           <Menu size={24} />
+
         </button>
 
-        <form
-          onSubmit={handleSearch}
-          className="flex w-full max-w-md items-center gap-3 rounded-lg border border-slate-800 bg-[#080d17] px-4 py-2.5"
-        >
+        <div className="min-w-0">
 
-          <Search size={19} className="text-slate-500" />
+          <p className="truncate text-sm font-semibold text-white sm:text-lg">
 
-          <input
-            value={symbol}
-            onChange={(event) =>
-              setSymbol(event.target.value)
-            }
-            placeholder="Search TCS.NS, AAPL, NVDA..."
-            aria-label="Search stock symbol"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-slate-600"
-          />
+            {pageNames[location.pathname] ?? 'FinSight AI'}
 
-        </form>
+          </p>
+
+          <p className="hidden text-xs text-slate-500 sm:block">
+            Financial Intelligence Platform
+          </p>
+
+        </div>
 
       </div>
 
-      <div className="flex items-center gap-5">
+      <div className="flex shrink-0 items-center gap-3">
 
-        <div className="hidden items-center gap-2 text-xs text-slate-400 md:flex">
-          <Globe size={16} />
-          Global Markets
-        </div>
+        <div className="hidden items-center gap-2 text-sm text-slate-400 xl:flex">
 
-        <div className="flex items-center gap-2 rounded-full border border-slate-800 px-3 py-2 text-xs">
+          <Clock size={16} />
 
-          <span
-            className={`h-2 w-2 rounded-full ${
-              online === null
-                ? 'bg-yellow-400'
-                : online
-                  ? 'bg-emerald-400'
-                  : 'bg-red-400'
-            }`}
-          />
-
-          <span className="text-slate-400">
-            {online === null
-              ? 'Connecting'
-              : online
-                ? 'API Online'
-                : 'API Offline'}
-          </span>
+          {today}
 
         </div>
+
+        <div
+          role="status"
+          className={`flex items-center gap-2 rounded-full
+          px-3 py-2 text-xs ${
+            health.isPending
+              ? 'bg-slate-800 text-slate-400'
+              : connected
+                ? 'bg-emerald-500/10 text-emerald-400'
+                : 'bg-red-500/10 text-red-400'
+          }`}
+        >
+
+          {connected
+            ? <Wifi size={15} />
+            : <WifiOff size={15} />}
+
+          {health.isPending
+            ? 'Connecting'
+            : connected
+              ? 'API Online'
+              : 'API Offline'}
+
+        </div>
+
+        <UserCircle
+          size={32}
+          className="hidden text-slate-400 sm:block"
+          aria-label="Local workspace"
+        />
 
       </div>
 
     </header>
+
   )
 }

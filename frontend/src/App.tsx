@@ -21,6 +21,8 @@ import TechnicalAnalysis from './pages/TechnicalAnalysis'
 import Explainability from './pages/Explainability'
 import Watchlist from './pages/Watchlist'
 import Portfolio from './pages/Portfolio'
+import RiskAnalytics from './pages/RiskAnalytics'
+import Backtesting from './pages/Backtesting'
 
 
 const queryClient = new QueryClient({
@@ -40,29 +42,6 @@ const queryClient = new QueryClient({
   }
 
 })
-
-
-const modules = [
-
-  {
-    path: 'risk',
-    title: 'Risk Analytics',
-    description: 'Advanced financial risk metrics.'
-  },
-
-  {
-    path: 'backtesting',
-    title: 'Strategy Backtesting',
-    description: 'Historical trading strategy evaluation.'
-  },
-
-  {
-    path: 'settings',
-    title: 'Settings',
-    description: 'Application preferences and configuration.'
-  }
-
-]
 
 
 export default function App() {
@@ -112,20 +91,25 @@ export default function App() {
               element={<Portfolio />}
             />
 
-            {modules.map(module => (
+            <Route
+              path="risk"
+              element={<RiskAnalytics />}
+            />
 
-              <Route
-                key={module.path}
-                path={module.path}
-                element={
-                  <ModulePage
-                    title={module.title}
-                    description={module.description}
-                  />
-                }
-              />
+            <Route
+              path="backtesting"
+              element={<Backtesting />}
+            />
 
-            ))}
+            <Route
+              path="settings"
+              element={
+                <ModulePage
+                  title="Settings"
+                  description="Application preferences and configuration."
+                />
+              }
+            />
 
             <Route
               path="*"
@@ -139,5 +123,7 @@ export default function App() {
       </BrowserRouter>
 
     </QueryClientProvider>
+
   )
+
 }

@@ -54,3 +54,7 @@ ml_models/*.tmp
 inference_report.txt
 
 *.bak
+
+test_trades.csv
+
+test_trades.csv

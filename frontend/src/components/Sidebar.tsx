@@ -1,114 +1,220 @@
 
-import {
-  Activity,
-  LayoutDashboard,
-  ChartCandlestick,
-  BrainCircuit,
-  TrendingUp,
-  Wallet,
-  ShieldCheck,
-  FlaskConical,
-  Bookmark,
-  Settings,
-  X,
-} from 'lucide-react'
-
 import { NavLink } from 'react-router-dom'
 
-const navigation = [
-  { name: 'Overview', path: '/', icon: LayoutDashboard },
-  { name: 'Market Explorer', path: '/markets', icon: ChartCandlestick },
-  { name: 'Technical Analysis', path: '/technical', icon: TrendingUp },
-  { name: 'AI Predictions', path: '/predictions', icon: BrainCircuit },
-  { name: 'Watchlist', path: '/watchlist', icon: Bookmark },
-  { name: 'Portfolio', path: '/portfolio', icon: Wallet },
-  { name: 'Risk Analytics', path: '/risk', icon: ShieldCheck },
-  { name: 'Backtesting', path: '/backtesting', icon: FlaskConical },
-  { name: 'Settings', path: '/settings', icon: Settings },
-]
+import {
+  LayoutDashboard,
+  ChartCandlestick,
+  TrendingUp,
+  BrainCircuit,
+  ScanSearch,
+  Bookmark,
+  Wallet,
+  ShieldAlert,
+  Activity,
+  Settings,
+  X
+} from 'lucide-react'
 
 interface SidebarProps {
+  isOpen?: boolean
   onClose?: () => void
 }
 
-export default function Sidebar({ onClose }: SidebarProps) {
+const groups = [
+  {
+    title: 'WORKSPACE',
+    items: [
+      {
+        name: 'Overview',
+        path: '/',
+        icon: LayoutDashboard
+      },
+      {
+        name: 'Market Explorer',
+        path: '/markets',
+        icon: ChartCandlestick
+      },
+      {
+        name: 'Technical Analysis',
+        path: '/technical',
+        icon: TrendingUp
+      }
+    ]
+  },
+  {
+    title: 'AI INTELLIGENCE',
+    items: [
+      {
+        name: 'AI Predictions',
+        path: '/predictions',
+        icon: BrainCircuit
+      },
+      {
+        name: 'SHAP Explainability',
+        path: '/explainability',
+        icon: ScanSearch
+      }
+    ]
+  },
+  {
+    title: 'INVESTMENT ANALYTICS',
+    items: [
+      {
+        name: 'Watchlists',
+        path: '/watchlist',
+        icon: Bookmark
+      },
+      {
+        name: 'Portfolio Analytics',
+        path: '/portfolio',
+        icon: Wallet
+      },
+      {
+        name: 'Risk Analytics',
+        path: '/risk',
+        icon: ShieldAlert
+      },
+      {
+        name: 'Strategy Backtesting',
+        path: '/backtesting',
+        icon: Activity
+      }
+    ]
+  },
+  {
+    title: 'SYSTEM',
+    items: [
+      {
+        name: 'Settings',
+        path: '/settings',
+        icon: Settings
+      }
+    ]
+  }
+]
+
+export default function Sidebar({
+  isOpen = false,
+  onClose
+}: SidebarProps) {
+
   return (
-    <aside className="flex h-full w-64 flex-col border-r border-slate-800 bg-[#0c1320]">
+    <aside
+      className={`fixed inset-y-0 left-0 z-50 flex w-64
+      flex-col border-r border-slate-800 bg-slate-950
+      transition-transform duration-200
+      ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+      lg:translate-x-0`}
+    >
 
-      <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-6">
+      <div className="flex h-20 shrink-0 items-center justify-between border-b border-slate-800 px-5">
 
-        <div className="rounded-xl bg-blue-600 p-2.5">
-          <Activity size={25} className="text-white" />
+        <div className="flex items-center gap-3">
+
+          <div className="rounded-xl bg-blue-600 p-2.5">
+
+            <Activity
+              size={25}
+              className="text-white"
+            />
+
+          </div>
+
+          <div>
+
+            <h1 className="text-xl font-bold text-white">
+              FinSight AI
+            </h1>
+
+            <p className="text-xs text-slate-400">
+              Financial Intelligence
+            </p>
+
+          </div>
+
         </div>
 
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">
-            FinSight <span className="text-blue-400">AI</span>
-          </h1>
-
-          <p className="text-[10px] text-slate-500">
-            FINANCIAL INTELLIGENCE
-          </p>
-        </div>
-
-        {onClose && (
-          <button onClick={onClose} aria-label="Close menu">
-            <X size={20} />
-          </button>
-        )}
+        <button
+          aria-label="Close navigation"
+          onClick={onClose}
+          className="text-slate-400 lg:hidden"
+        >
+          <X size={20} />
+        </button>
 
       </div>
 
-      <div className="px-5 pb-3 pt-7 text-[10px] font-semibold tracking-widest text-slate-500">
-        WORKSPACE
-      </div>
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+        {groups.map(group => (
 
-        {navigation.map((item) => {
-          const Icon = item.icon
+          <section key={group.title}>
 
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              onClick={onClose}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition ${
-                  isActive
-                    ? 'bg-blue-600/15 text-blue-400'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-                }`
-              }
-            >
-              <Icon size={19} />
-              {item.name}
-            </NavLink>
-          )
-        })}
+            <p className="mb-3 px-3 text-[10px] font-semibold tracking-widest text-slate-500">
+
+              {group.title}
+
+            </p>
+
+            <div className="space-y-1">
+
+              {group.items.map(item => {
+
+                const Icon = item.icon
+
+                return (
+
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === '/'}
+                    onClick={onClose}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-lg
+                      px-3 py-3 text-sm font-medium
+                      transition-colors ${
+                        isActive
+                          ? 'bg-blue-600/15 text-blue-400'
+                          : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                      }`
+                    }
+                  >
+
+                    <Icon size={19} />
+
+                    {item.name}
+
+                  </NavLink>
+
+                )
+
+              })}
+
+            </div>
+
+          </section>
+
+        ))}
 
       </nav>
 
-      <div className="border-t border-slate-800 p-5">
+      <div className="border-t border-slate-800 p-4">
 
-        <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
 
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-400">
-            <BrainCircuit size={18} />
-            AI Intelligence
-          </div>
+          <p className="text-sm font-semibold text-white">
+            FinSight AI
+          </p>
 
-          <p className="text-xs leading-relaxed text-slate-400">
-            Machine learning and explainable
-            financial analytics.
+          <p className="mt-1 text-xs text-slate-400">
+            Version 1.0.0
+          </p>
+
+          <p className="mt-3 text-xs text-slate-500">
+            Research and financial analytics platform
           </p>
 
         </div>
-
-        <p className="mt-4 text-center text-xs text-slate-600">
-          FinSight AI v1.0
-        </p>
 
       </div>
 

@@ -96,3 +96,9 @@ def health_check():
 
 from backend.api.portfolio_history import router as portfolio_history_router
 app.include_router(portfolio_history_router)
+
+from backend.api.risk_history import router as risk_history_router
+app.include_router(risk_history_router)
+
+from backend.api.backtest_history import router as backtest_history_router
+app.include_router(backtest_history_router)
