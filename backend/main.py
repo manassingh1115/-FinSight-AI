@@ -93,3 +93,6 @@ def health_check():
         "status": "healthy",
         "service": "FinSight AI Backend"
     }
+
+from backend.api.portfolio_history import router as portfolio_history_router
+app.include_router(portfolio_history_router)

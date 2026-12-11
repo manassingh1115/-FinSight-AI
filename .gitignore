@@ -52,3 +52,5 @@ ml_models/*.keras
 ml_models/*.tmp
 
 inference_report.txt
+
+*.bak

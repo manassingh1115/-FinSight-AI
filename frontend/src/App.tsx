@@ -3,12 +3,12 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  Navigate,
+  Navigate
 } from 'react-router-dom'
 
 import {
   QueryClient,
-  QueryClientProvider,
+  QueryClientProvider
 } from '@tanstack/react-query'
 
 import DashboardLayout from './layouts/DashboardLayout'
@@ -20,48 +20,50 @@ import MarketExplorer from './pages/MarketExplorer'
 import TechnicalAnalysis from './pages/TechnicalAnalysis'
 import Explainability from './pages/Explainability'
 import Watchlist from './pages/Watchlist'
+import Portfolio from './pages/Portfolio'
+
 
 const queryClient = new QueryClient({
 
   defaultOptions: {
 
     queries: {
-      staleTime: 60000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
 
-  },
+      staleTime: 60000,
+
+      retry: 1,
+
+      refetchOnWindowFocus: false
+
+    }
+
+  }
 
 })
+
 
 const modules = [
 
   {
-    path: 'portfolio',
-    title: 'Portfolio Analytics',
-    description: 'Portfolio allocation and performance.',
-  },
-
-  {
     path: 'risk',
     title: 'Risk Analytics',
-    description: 'Advanced financial risk metrics.',
+    description: 'Advanced financial risk metrics.'
   },
 
   {
     path: 'backtesting',
     title: 'Strategy Backtesting',
-    description: 'Historical trading strategy evaluation.',
+    description: 'Historical trading strategy evaluation.'
   },
 
   {
     path: 'settings',
     title: 'Settings',
-    description: 'Application preferences and configuration.',
-  },
+    description: 'Application preferences and configuration.'
+  }
 
 ]
+
 
 export default function App() {
 
@@ -105,7 +107,12 @@ export default function App() {
               element={<Watchlist />}
             />
 
-            {modules.map((module) => (
+            <Route
+              path="portfolio"
+              element={<Portfolio />}
+            />
+
+            {modules.map(module => (
 
               <Route
                 key={module.path}
@@ -132,6 +139,5 @@ export default function App() {
       </BrowserRouter>
 
     </QueryClientProvider>
-
   )
 }
